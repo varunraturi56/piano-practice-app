@@ -1,0 +1,272 @@
+<!--
+Quiet Paper: light, calm, printed-sheet-music feel. Warm paper ground, ink text, thin rules, no glow or gradients.
+Teal (right hand) and amber (left hand) are muted, with crimson reserved for a wrong key; every state also differs by shape or label, not colour alone.
+One slim top bar holds every control; the waiting state is shown by a heavy ink play line, ringed bars and filled keys, with almost no text.
+-->
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gymnopédie No. 1 | Practice (Quiet Paper)</title>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f1e6;
+  --paper-deep:#ece5d4;
+  --ink:#1f2a30;
+  --muted:#5a6b73;
+  --rule:#d6cdb9;
+  --right:#1b8179;
+  --right-tint:#c3e2dd;
+  --left:#c98716;
+  --left-tint:#f2dba8;
+  --warn:#b8362b;
+  --warn-tint:#f1c8c1;
+  --ok:#2f8f5b;
+
+  --shadow-ink:31 42 48;
+  --radius-sm:6px;
+  --radius-md:10px;
+  --radius-lg:12px;
+
+  --pad:clamp(.6rem,1.6vw,1.4rem);
+  --gap:clamp(.35rem,1vw,.9rem);
+  --tap:max(48px,3rem);
+  --bar-gap:clamp(2px,.35vw,5px);
+  --title-size:clamp(1.05rem,2.6vw,1.7rem);
+  --body-size:clamp(.78rem,1.6vw,1.05rem);
+  --small-size:clamp(.62rem,1.1vw,.82rem);
+  --key-label-size:clamp(.62rem,1.5vw,1rem);
+  --kb-height:clamp(5.4rem,25vh,12rem);
+  --keys:22;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:"Satoshi",system-ui,sans-serif;font-size:var(--body-size);line-height:1.4;
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{
+  width:100vw;height:100vh;height:100dvh;
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) var(--kb-height);
+  padding:0 var(--pad) var(--pad);
+}
+
+/* top bar */
+.top{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--gap);
+  padding:calc(var(--pad)*.5) 0;border-bottom:1px solid var(--rule);
+}
+.group{display:flex;align-items:center;gap:var(--gap)}
+.icon-btn{
+  width:var(--tap);height:var(--tap);display:grid;place-items:center;
+  border:1px solid var(--rule);border-radius:var(--radius-md);background:var(--paper);
+}
+.icon-btn svg{width:45%;height:45%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.title{min-width:0}
+.title h1{
+  font-family:"Clash Display",sans-serif;font-weight:600;font-size:var(--title-size);
+  line-height:1.08;letter-spacing:-.005em;white-space:nowrap;
+}
+.conn{display:flex;align-items:center;gap:.4em;font-size:var(--small-size);color:var(--muted)}
+.conn i{width:.6em;height:.6em;border-radius:50%;background:var(--ok);display:block}
+
+.seg{display:flex;border:1px solid var(--ink);border-radius:var(--radius-md);overflow:hidden}
+.seg button{
+  min-width:var(--tap);height:var(--tap);padding:0 clamp(.5rem,1.2vw,1rem);
+  display:flex;align-items:center;gap:.4em;font-weight:500;
+}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-checked="true"]{background:var(--ink);color:var(--paper)}
+.dot{width:.7em;height:.7em;border-radius:50%;display:block}
+.dot.r{background:var(--right)}
+.dot.l{background:var(--left);border-radius:2px}
+
+.tempo{display:flex;align-items:center;border:1px solid var(--rule);border-radius:var(--radius-md)}
+.tempo button{width:var(--tap);height:var(--tap);font-size:1.4em;line-height:1}
+.tempo output{
+  min-width:3.4ch;text-align:center;font-family:"Clash Display",sans-serif;font-weight:600;
+  font-size:var(--body-size);font-variant-numeric:tabular-nums;
+}
+.loop[aria-pressed="true"]{border-color:var(--ink);background:var(--paper-deep)}
+.play{background:var(--ink);color:var(--paper);border-color:var(--ink);border-radius:50%}
+.play svg{fill:currentColor;stroke:none}
+
+/* progress strip */
+.strip{position:relative;height:clamp(14px,3vh,22px);margin-top:calc(var(--gap)*.5)}
+.strip .track{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:var(--rule);border-radius:2px}
+.strip .loopzone{
+  position:absolute;left:38%;width:22%;top:12%;bottom:12%;
+  background:var(--paper-deep);border:1px solid var(--ink);border-radius:var(--radius-sm);
+}
+.strip .done{position:absolute;left:0;width:47%;top:50%;height:4px;margin-top:-2px;background:var(--ink);border-radius:2px}
+.strip .head{position:absolute;left:47%;top:0;bottom:0;width:2px;background:var(--ink)}
+.strip .cap{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+
+/* note area */
+.stage{
+  position:relative;margin-top:calc(var(--gap)*.5);overflow:hidden;
+  border-bottom:3px solid var(--ink);
+  background:
+    repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px calc(100% / var(--keys) * 7)),
+    var(--paper);
+}
+.beat{position:absolute;left:0;right:0;border-top:1px dotted var(--rule)}
+.bar{
+  position:absolute;left:calc(var(--i) * 100% / var(--keys) + var(--bar-gap));
+  width:calc(100% / var(--keys) - 2 * var(--bar-gap));
+  bottom:var(--b);height:var(--h);
+  border-radius:var(--radius-sm);background:var(--hand);
+  opacity:.5;
+}
+.bar.r{--hand:var(--right)}
+.bar.l{--hand:var(--left)}
+.bar.due{opacity:1;border-radius:var(--radius-sm) var(--radius-sm) 0 0;outline:2px solid var(--ink);outline-offset:2px;animation:breathe 2.4s ease-in-out infinite}
+.bar span{
+  position:absolute;left:0;right:0;bottom:.25em;text-align:center;
+  font-family:"Clash Display",sans-serif;font-weight:600;font-size:var(--key-label-size);color:#fff;
+}
+.bar.l span{color:var(--ink)}
+@keyframes breathe{50%{outline-offset:4px}}
+
+.wait{
+  position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);
+  width:clamp(28px,5vh,40px);height:clamp(28px,5vh,40px);border-radius:50%;
+  background:var(--ink);color:var(--paper);display:grid;place-items:center;
+  box-shadow:0 2px 6px rgb(var(--shadow-ink) / .25);z-index:2;
+}
+.wait svg{width:50%;height:50%;fill:currentColor}
+.wait-r,.wait-l{position:absolute;bottom:0;transform:translateY(50%);height:3px}
+
+/* keyboard */
+.keys{position:relative;display:grid;grid-template-columns:repeat(var(--keys),1fr);margin-top:0}
+.w{
+  position:relative;background:#fffdf7;border:1px solid var(--ink);border-top:0;
+  border-radius:0 0 var(--radius-sm) var(--radius-sm);margin-left:-1px;
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:.35em;
+  font-family:"Clash Display",sans-serif;font-weight:600;font-size:var(--key-label-size);
+}
+.w:first-child{margin-left:0}
+.w.c{color:var(--muted);font-size:var(--small-size);font-weight:500}
+.w.due-r{background:var(--right-tint);color:var(--ink);box-shadow:inset 0 calc(var(--kb-height)*-.0) 0 0 transparent,inset 0 -.5em 0 var(--right)}
+.w.due-l{background:var(--left-tint);color:var(--ink);box-shadow:inset 0 -.5em 0 var(--left)}
+.w.wrong{background:var(--warn-tint);color:var(--warn);box-shadow:inset 0 -.5em 0 var(--warn)}
+.w.due-r,.w.due-l,.w.wrong{padding-bottom:.9em;border-width:2px;border-top:0}
+.w .x{position:absolute;top:18%;left:50%;width:42%;aspect-ratio:1;transform:translateX(-50%);stroke:var(--warn);stroke-width:3;stroke-linecap:round;fill:none}
+.b{
+  position:absolute;top:0;height:62%;
+  left:calc((var(--i) + .7) * 100% / var(--keys));width:calc(.6 * 100% / var(--keys));
+  background:var(--ink);border-radius:0 0 var(--radius-sm) var(--radius-sm);
+}
+
+@media (max-height:480px){
+  .conn{display:none}
+  .title h1{font-size:clamp(.95rem,2.2vw,1.2rem)}
+}
+@media (max-width:760px){
+  .tempo button.dec,.seg button .lbl-full{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="screen">
+
+  <header class="top">
+    <div class="group">
+      <button class="icon-btn" aria-label="Back to song list"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="title">
+        <h1>Gymnopédie No. 1</h1>
+        <p class="conn"><i></i>FP-10 connected</p>
+      </div>
+    </div>
+    <div class="group">
+      <div class="seg" role="radiogroup" aria-label="Hand">
+        <button role="radio" aria-checked="false"><span class="dot r"></span>Right</button>
+        <button role="radio" aria-checked="false"><span class="dot l"></span>Left</button>
+        <button role="radio" aria-checked="true">Both</button>
+      </div>
+      <div class="tempo" aria-label="Tempo">
+        <button class="dec" aria-label="Slower">&minus;</button>
+        <output>60%</output>
+        <button aria-label="Faster">+</button>
+      </div>
+      <button class="icon-btn loop" aria-pressed="true" aria-label="Loop on">
+        <svg viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h11l-3-3M20 13v2a3 3 0 01-3 3H6l3 3"/></svg>
+      </button>
+      <button class="icon-btn play" aria-label="Play">
+        <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="strip" aria-label="Song progress, looping bars 9 to 16">
+    <div class="track"></div>
+    <div class="loopzone"></div>
+    <div class="done"></div>
+    <div class="head"></div>
+  </div>
+
+  <section class="stage" aria-label="Falling notes, waiting for you">
+    <div class="beat" style="bottom:25%"></div>
+    <div class="beat" style="bottom:50%"></div>
+    <div class="beat" style="bottom:75%"></div>
+
+    <!-- upcoming -->
+    <div class="bar r" style="--i:7;--b:38%;--h:14%"></div>
+    <div class="bar l" style="--i:3;--b:40%;--h:30%"></div>
+    <div class="bar r" style="--i:9;--b:62%;--h:12%"></div>
+    <div class="bar r" style="--i:12;--b:62%;--h:12%"></div>
+    <div class="bar l" style="--i:5;--b:76%;--h:20%"></div>
+    <div class="bar r" style="--i:11;--b:84%;--h:12%"></div>
+
+    <!-- due now -->
+    <div class="bar r due" style="--i:9;--b:0;--h:30%"><span>E4</span></div>
+    <div class="bar r due" style="--i:11;--b:0;--h:30%"><span>G4</span></div>
+    <div class="bar l due" style="--i:0;--b:0;--h:44%"><span>C3</span></div>
+
+    <div class="wait" aria-label="Waiting for you"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></div>
+  </section>
+
+  <div class="keys" role="img" aria-label="Keyboard C3 to C6. Press C3, E4 and G4. F4 was pressed by mistake.">
+    <!-- 22 white keys, C3 to C6 -->
+    <div class="w due-l c">C3</div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w c">C4</div>
+    <div class="w"></div>
+    <div class="w due-r">E4</div>
+    <div class="w wrong"><svg class="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>F4</div>
+    <div class="w due-r">G4</div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w c">C5</div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w"></div>
+    <div class="w c">C6</div>
+    <!-- 15 black keys; --i is the white key to the left -->
+    <div class="b" style="--i:0"></div><div class="b" style="--i:1"></div>
+    <div class="b" style="--i:3"></div><div class="b" style="--i:4"></div><div class="b" style="--i:5"></div>
+    <div class="b" style="--i:7"></div><div class="b" style="--i:8"></div>
+    <div class="b" style="--i:10"></div><div class="b" style="--i:11"></div><div class="b" style="--i:12"></div>
+    <div class="b" style="--i:14"></div><div class="b" style="--i:15"></div>
+    <div class="b" style="--i:17"></div><div class="b" style="--i:18"></div><div class="b" style="--i:19"></div>
+  </div>
+
+</main>
+</body>
+</html>

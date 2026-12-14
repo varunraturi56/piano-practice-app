@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0d1a" />
+    <title>Piano connection test</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #0b0d1a;
+        color: #f2f3f8;
+        font-family: system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.4;
+      }
+      h1 { font-size: 1.3rem; margin: 0 0 4px; }
+      h2 { font-size: 1rem; margin: 20px 0 8px; color: #a3a8c3; font-weight: 600; }
+      p { margin: 4px 0; color: #a3a8c3; }
+      button {
+        min-height: 48px;
+        padding: 0 20px;
+        margin: 12px 8px 0 0;
+        border: 0;
+        border-radius: 12px;
+        background: #22d3ee;
+        color: #0b0d1a;
+        font-size: 1rem;
+        font-weight: 700;
+      }
+      button.secondary { background: #262a45; color: #f2f3f8; }
+      button:disabled { opacity: 0.4; }
+      #status {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #161a30;
+        font-weight: 600;
+      }
+      #status.good { color: #5eead4; }
+      #status.bad { color: #fb7185; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { padding: 8px 12px; margin-bottom: 6px; border-radius: 10px; background: #161a30; }
+      li small { color: #a3a8c3; }
+      #last-note {
+        font-size: 2.6rem;
+        font-weight: 800;
+        min-height: 3.4rem;
+        color: #fbbf24;
+      }
+      #log {
+        height: 180px;
+        overflow-y: auto;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #161a30;
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Piano connection test</h1>
+    <p>Checks whether this browser can hear your piano.</p>
+
+    <button id="connect">Connect</button>
+    <button id="send-note" class="secondary" disabled>Send test note</button>
+    <div id="status">Not started. Tap Connect.</div>
+
+    <h2>Devices that send notes (inputs)</h2>
+    <ul id="inputs"><li><small>None yet</small></li></ul>
+
+    <h2>Devices that receive notes (outputs)</h2>
+    <ul id="outputs"><li><small>None yet</small></li></ul>
+
+    <h2>Last key pressed</h2>
+    <div id="last-note"></div>
+
+    <h2>Messages</h2>
+    <div id="log"></div>
+
+    <script>
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const connectButton = document.getElementById('connect');
+      const sendButton = document.getElementById('send-note');
+      const statusBox = document.getElementById('status');
+      const inputList = document.getElementById('inputs');
+      const outputList = document.getElementById('outputs');
+      const lastNote = document.getElementById('last-note');
+      const logBox = document.getElementById('log');
+      let midiAccess = null;
+
+      function pitchName(pitch) {
+        return NOTE_NAMES[pitch % 12] + (Math.floor(pitch / 12) - 1);
+      }
+
+      function setStatus(text, kind) {
+        statusBox.textContent = text;
+        statusBox.className = kind || '';
+      }
+
+      function addLog(line) {
+        const time = new Date().toLocaleTimeString('en-GB');
+        logBox.textContent = time + '  ' + line + '\n' + logBox.textContent.slice(0, 4000);
+      }
+
+      function fillList(listElement, ports) {
+        listElement.textContent = '';
+        if (ports.length === 0) {
+          const empty = document.createElement('li');
+          empty.innerHTML = '<small>None found</small>';
+          listElement.appendChild(empty);
+          return;
+        }
+        for (const port of ports) {
+          const item = document.createElement('li');
+          const name = document.createElement('div');
+          name.textContent = port.name || 'Unnamed device';
+          const detail = document.createElement('small');
+          detail.textContent = (port.manufacturer || 'Unknown maker') + ', ' + port.state;
+          item.append(name, detail);
+          listElement.appendChild(item);
+        }
+      }
+
+      function handleMessage(event) {
+        const [statusByte, pitch, velocity] = event.data;
+        const kind = statusByte & 0xf0;
+        if (kind === 0x90 && velocity > 0) {
+          lastNote.textContent = pitchName(pitch);
+          addLog('note on   ' + pitchName(pitch).padEnd(4) + ' velocity ' + velocity + '  (' + event.target.name + ')');
+        } else if (kind === 0x80 || (kind === 0x90 && velocity === 0)) {
+          addLog('note off  ' + pitchName(pitch).padEnd(4) + '              (' + event.target.name + ')');
+        }
+      }
+
+      function refreshDevices() {
+        const inputs = Array.from(midiAccess.inputs.values());
+        const outputs = Array.from(midiAccess.outputs.values());
+        fillList(inputList, inputs);
+        fillList(outputList, outputs);
+        for (const input of inputs) {
+          input.onmidimessage = handleMessage;
+        }
+        sendButton.disabled = outputs.length === 0;
+        if (inputs.length > 0) {
+          setStatus('Connected. Press a key on the piano.', 'good');
+        } else {
+          setStatus('Browser is ready, but no piano was found. Check Bluetooth or the cable.', 'bad');
+        }
+      }
+
+      async function connect() {
+        if (!window.isSecureContext) {
+          setStatus('This page must be opened over HTTPS for the piano to work.', 'bad');
+          return;
+        }
+        if (!navigator.requestMIDIAccess) {
+          setStatus('This browser cannot talk to a piano. Use Chrome on Android or on a computer.', 'bad');
+          return;
+        }
+        setStatus('Asking the browser for permission...');
+        try {
+          midiAccess = await navigator.requestMIDIAccess();
+        } catch (error) {
+          setStatus('Permission was refused. Allow MIDI devices for this site in Chrome settings, then reload.', 'bad');
+          addLog('error: ' + error.message);
+          return;
+        }
+        midiAccess.onstatechange = (event) => {
+          addLog('device ' + event.port.state + ': ' + event.port.name + ' (' + event.port.type + ')');
+          refreshDevices();
+        };
+        connectButton.textContent = 'Connected';
+        connectButton.disabled = true;
+        refreshDevices();
+      }
+
+      function sendTestNote() {
+        const middleC = 60;
+        for (const output of midiAccess.outputs.values()) {
+          output.send([0x90, middleC, 80]);
+          output.send([0x80, middleC, 0], performance.now() + 500);
+          addLog('sent middle C to ' + output.name);
+        }
+      }
+
+      connectButton.addEventListener('click', connect);
+      sendButton.addEventListener('click', sendTestNote);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,261 @@
+<!--
+  Direction "Night Stage": near-black midnight stage for a dim evening room, full-bleed note area, controls float in one slim top bar only.
+  Hand colours are cyan (right) and amber (left), chosen on the blue/yellow axis so they stay distinct for colour-blind viewers; warning is coral plus a cross shape.
+  Clash Display for note names and title, Satoshi for everything else. Frozen on the waiting state (E4 + G4 right hand, C3 left hand, F4 wrong).
+-->
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Practice screen, Night Stage</title>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* palette: INFUZE core, dark theme */
+  --bg: #070716;
+  --midnight: #141432;
+  --panel: rgb(20 20 50 / .78);
+  --hairline: #2e2e5e;
+  --text: #ebedeb;
+  --muted: #9699bc;
+  --teal: #009b91;
+  --mint: #73dcaa;
+  --rh: #35d0ea;      /* right hand, cool cyan */
+  --lh: #f5b90a;      /* left hand, warm amber (brand amber) */
+  --warn: #ff4d6d;    /* wrong key, always paired with a cross shape */
+  --key-ivory: #d8dae2;
+  --key-black: #0b0b1c;
+
+  /* geometry */
+  --keys: 22;                                   /* white keys, C3 to C6 */
+  --pad: clamp(.6rem, 1.6vw, 1.4rem);
+  --gap: clamp(.4rem, 1vw, .9rem);
+  --btn: clamp(3rem, 6vw, 3.75rem);             /* 48px minimum tap target */
+  --kb-h: clamp(5.5rem, 24vh, 11rem);
+  --bar-gap: clamp(2px, .28vw, 4px);
+
+  /* type */
+  --title-size: clamp(1.05rem, 2.5vw, 1.7rem);
+  --body-size: clamp(.9rem, 1.7vw, 1.25rem);
+  --small-size: clamp(.75rem, 1.35vw, .95rem);
+  --note-size: clamp(.8rem, 1.7vw, 1.3rem);
+
+  /* radii and shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --shadow-ink: 2 2 12;
+  --shadow-float: 0 6px 18px rgb(var(--shadow-ink) / .55);
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: "Satoshi", system-ui, sans-serif; font-size: var(--body-size); -webkit-tap-highlight-color: transparent; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+svg.i { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.stage { position: relative; width: 100vw; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) var(--kb-h); overflow: hidden; }
+
+/* ---------- note area ---------- */
+.notes {
+  position: relative; overflow: hidden;
+  background:
+    linear-gradient(90deg, rgb(235 237 235 / .045) 1px, transparent 1px) 0 0 / calc(100% / var(--keys)) 100%,
+    linear-gradient(180deg, rgb(235 237 235 / .04) 1px, transparent 1px) 0 0 / 100% 25%,
+    radial-gradient(120% 90% at 50% 100%, #12123a 0%, var(--bg) 70%);
+}
+.bar {
+  position: absolute;
+  left: calc(var(--i) * 100% / var(--keys) + var(--bar-gap));
+  width: calc(100% / var(--keys) - 2 * var(--bar-gap));
+  top: var(--t); height: var(--h);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, white), var(--c));
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / .22);
+  opacity: var(--o, 1);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: .3em;
+  font-family: "Clash Display", "Satoshi", sans-serif; font-weight: 600; font-size: var(--note-size); color: var(--midnight);
+}
+.bar.black { left: calc((var(--i) - .31) * 100% / var(--keys)); width: calc(.62 * 100% / var(--keys)); }
+.rh { --c: var(--rh); }
+.lh { --c: var(--lh); }
+.bar.due { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .55), 0 0 26px color-mix(in srgb, var(--c) 60%, transparent); animation: breathe 1.8s ease-in-out infinite; }
+
+.wrong-col {
+  position: absolute; top: 0; bottom: 0;
+  left: calc(10 * 100% / var(--keys)); width: calc(100% / var(--keys));
+  background: linear-gradient(0deg, rgb(255 77 109 / .5), rgb(255 77 109 / 0) 80%);
+}
+
+.playline {
+  position: absolute; left: 0; right: 0; bottom: 0; height: clamp(4px, .9vh, 6px);
+  background: #fff;
+  box-shadow: 0 0 14px 2px rgb(255 255 255 / .75), 0 -10px 36px 6px color-mix(in srgb, var(--rh) 35%, transparent);
+  animation: glow 1.8s ease-in-out infinite;
+}
+
+/* ---------- keyboard ---------- */
+.keyboard { position: relative; background: var(--key-black); padding-top: 3px; }
+.whites { display: flex; height: 100%; }
+.k {
+  position: relative; flex: 1 1 0; min-width: 0;
+  background: linear-gradient(180deg, #c6c9d4, var(--key-ivory) 18%, #eceef3);
+  border-right: 1px solid #8b8ea3; border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: .35em;
+  font-family: "Clash Display", "Satoshi", sans-serif; font-weight: 600; font-size: var(--note-size); color: #4a4d63;
+}
+.k.c { font-size: var(--small-size); color: #6a6d84; font-weight: 500; }
+.k.on { color: var(--midnight); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, white), var(--c)); animation: breathe 1.8s ease-in-out infinite; }
+.k.on::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: #fff; border-radius: 0 0 3px 3px; box-shadow: 0 0 12px 2px color-mix(in srgb, var(--c) 80%, white); }
+.k.wrong { background: linear-gradient(180deg, #ff8197, var(--warn)); color: var(--midnight); animation: shake .5s ease-in-out infinite alternate; }
+.k.wrong svg { width: 60%; max-width: 1.6em; height: auto; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
+.b {
+  position: absolute; top: 3px; height: 60%;
+  left: calc((var(--i) - .3) * 100% / var(--keys)); width: calc(.6 * 100% / var(--keys));
+  background: linear-gradient(180deg, #1c1c38, var(--key-black));
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  box-shadow: inset 0 -4px 0 rgb(235 237 235 / .08), 0 4px 8px rgb(var(--shadow-ink) / .6);
+}
+
+/* ---------- floating HUD ---------- */
+.hud {
+  position: absolute; z-index: 2; top: 0; left: 0; right: 0;
+  padding: var(--pad) var(--pad) calc(var(--pad) * 1.6);
+  background: linear-gradient(180deg, var(--bg) 0%, rgb(7 7 22 / .88) 60%, rgb(7 7 22 / 0) 100%);
+}
+.row { display: flex; align-items: center; gap: var(--gap); }
+.title { flex: 1 1 auto; min-width: 0; line-height: 1.15; }
+.title h1 { font-family: "Clash Display", "Satoshi", sans-serif; font-weight: 600; font-size: var(--title-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn { display: flex; align-items: center; gap: .45em; margin-top: .2em; font-size: var(--small-size); color: var(--muted); }
+.conn i { width: .6em; height: .6em; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+
+.btn {
+  min-width: var(--btn); height: var(--btn); border-radius: var(--radius-lg);
+  background: var(--panel); border: 1px solid var(--hairline); box-shadow: var(--shadow-float);
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.btn:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.btn.round { width: var(--btn); }
+.btn.play { min-width: calc(var(--btn) * 1.2); height: calc(var(--btn) * 1.2); background: var(--text); color: var(--midnight); border-color: var(--text); }
+.btn.toggle-on { background: var(--teal); border-color: var(--mint); color: #fff; }
+
+.group { display: flex; border-radius: var(--radius-lg); background: var(--panel); border: 1px solid var(--hairline); box-shadow: var(--shadow-float); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 3px; gap: 3px; }
+.group .btn { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: var(--radius-md); height: calc(var(--btn) - 8px); padding: 0 .7em; font-weight: 500; font-size: var(--body-size); }
+.group .btn[aria-checked="true"] { background: var(--text); color: var(--midnight); font-weight: 700; }
+.dot { width: .7em; height: .7em; border-radius: 50%; }
+.dot.r { background: var(--rh); }
+.dot.l { background: var(--lh); }
+.tempo output { min-width: 3.2em; text-align: center; font-family: "Clash Display", "Satoshi", sans-serif; font-weight: 600; font-size: var(--title-size); font-variant-numeric: tabular-nums; }
+.tempo .btn { min-width: calc(var(--btn) - 8px); padding: 0; }
+
+/* progress strip */
+.strip { position: relative; height: 6px; margin-top: calc(var(--gap) * 1.2); border-radius: 3px; background: var(--hairline); }
+.strip .fill { position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 3px; background: var(--text); opacity: .75; }
+.strip .loop { position: absolute; left: 30%; width: 22%; top: -6px; bottom: -6px; border-radius: var(--radius-sm); background: rgb(0 155 145 / .4); border: 2px solid var(--mint); }
+.strip .head { position: absolute; left: 38%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px rgb(255 255 255 / .8); }
+.strip .tag { position: absolute; left: 30%; top: 14px; font-size: var(--small-size); color: var(--mint); white-space: nowrap; }
+
+/* ---------- motion ---------- */
+@keyframes breathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+@keyframes glow { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes shake { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 013-3h11M15 3l3 3-3 3M20 13v2a3 3 0 01-3 3H6M9 21l-3-3 3-3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<main class="stage">
+
+  <!-- falling notes, frozen at the play line -->
+  <section class="notes" aria-label="Notes waiting at the play line">
+    <div class="wrong-col"></div>
+
+    <!-- upcoming, fading with distance -->
+    <div class="bar rh" style="--i:12; --t:14%; --h:12%; --o:.35"></div>
+    <div class="bar lh" style="--i:3;  --t:22%; --h:14%; --o:.4"></div>
+    <div class="bar rh black" style="--i:11; --t:34%; --h:12%; --o:.6"></div>
+    <div class="bar rh" style="--i:13; --t:50%; --h:12%; --o:.8"></div>
+    <div class="bar lh" style="--i:4; --t:46%; --h:13%; --o:.85"></div>
+    <div class="bar lh" style="--i:6; --t:46%; --h:13%; --o:.85"></div>
+    <div class="bar lh" style="--i:8; --t:46%; --h:13%; --o:.85"></div>
+
+    <!-- due now -->
+    <div class="bar lh due" style="--i:0;  --t:72%; --h:28%">C3</div>
+    <div class="bar rh due" style="--i:9;  --t:72%; --h:28%">E4</div>
+    <div class="bar rh due" style="--i:11; --t:72%; --h:28%">G4</div>
+
+    <div class="playline"></div>
+  </section>
+
+  <!-- C3 to C6, 22 white keys -->
+  <section class="keyboard" aria-label="Keyboard, C3 to C6">
+    <div class="whites">
+      <div class="k c lh on">C3</div>
+      <div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div>
+      <div class="k c">C4</div>
+      <div class="k"></div>
+      <div class="k rh on">E4</div>
+      <div class="k wrong" aria-label="Wrong key, F4"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></div>
+      <div class="k rh on">G4</div>
+      <div class="k"></div><div class="k"></div>
+      <div class="k c">C5</div>
+      <div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div><div class="k"></div>
+      <div class="k c">C6</div>
+    </div>
+    <!-- black keys: --i is the boundary index between neighbouring white keys -->
+    <i class="b" style="--i:1"></i><i class="b" style="--i:2"></i><i class="b" style="--i:4"></i><i class="b" style="--i:5"></i><i class="b" style="--i:6"></i>
+    <i class="b" style="--i:8"></i><i class="b" style="--i:9"></i><i class="b" style="--i:11"></i><i class="b" style="--i:12"></i><i class="b" style="--i:13"></i>
+    <i class="b" style="--i:15"></i><i class="b" style="--i:16"></i><i class="b" style="--i:18"></i><i class="b" style="--i:19"></i><i class="b" style="--i:20"></i>
+  </section>
+
+  <!-- floating controls -->
+  <header class="hud">
+    <div class="row">
+      <button class="btn round" aria-label="Back to song list"><svg class="i"><use href="#i-back"/></svg></button>
+
+      <div class="title">
+        <h1>Gymnopédie No. 1</h1>
+        <div class="conn"><i></i>FP-10 connected</div>
+      </div>
+
+      <div class="group" role="radiogroup" aria-label="Hand">
+        <button class="btn" role="radio" aria-checked="false"><span class="dot r"></span>Right</button>
+        <button class="btn" role="radio" aria-checked="false"><span class="dot l"></span>Left</button>
+        <button class="btn" role="radio" aria-checked="true"><span class="dot r"></span><span class="dot l"></span>Both</button>
+      </div>
+
+      <div class="group tempo" aria-label="Tempo">
+        <button class="btn" aria-label="Slower"><svg class="i"><use href="#i-minus"/></svg></button>
+        <output>60%</output>
+        <button class="btn" aria-label="Faster"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+
+      <button class="btn round toggle-on" aria-pressed="true" aria-label="Loop on"><svg class="i"><use href="#i-loop"/></svg></button>
+      <button class="btn round play" aria-label="Play"><svg class="i"><use href="#i-play"/></svg></button>
+    </div>
+
+    <div class="strip" role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" aria-label="Song progress, loop on bars 9 to 12">
+      <div class="fill"></div>
+      <div class="loop"></div>
+      <div class="head"></div>
+      <span class="tag">Loop, bars 9 to 12</span>
+    </div>
+  </header>
+
+</main>
+</body>
+</html>
