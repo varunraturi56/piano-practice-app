@@ -17,3 +17,7 @@ tools/video-to-midi/.venv/
 *.mp4
 *.mov
 __pycache__/
+
+# Sheet music is never committed
+tools/music-sheets/
+*.pdf

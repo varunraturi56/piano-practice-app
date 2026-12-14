@@ -164,7 +164,7 @@ def main() -> None:
     parser.add_argument("--reference-row", type=int, default=None, help="pixel row where bars are read")
     parser.add_argument("--keyboard-row", type=int, default=None, help="pixel row used to find the black keys")
     parser.add_argument("--split-at", type=parse_pitch, default=None, help="for one-colour videos: this note and above is the right hand, such as E4")
-    parser.add_argument("--min-note-ms", type=float, default=30, help="shorter bars are dropped as specks")
+    parser.add_argument("--min-note-ms", type=float, default=15, help="shorter bars are dropped as specks; very short staccato bars are about 20 ms")
     parser.add_argument("--min-gap-px", type=int, default=2, help="gaps in a bar shorter than this are closed")
     arguments = parser.parse_args()
 
