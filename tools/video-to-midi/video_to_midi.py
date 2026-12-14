@@ -5,6 +5,7 @@ Example:
 """
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -16,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bars import bar_mask, coverage_for_rows, keys_from_coverage, loose_bar_mask, patch_bounds
-from hands import split_at_pitch, split_by_colour, split_by_position
+from hands import HandSection, split_at_pitch, split_by_colour, split_by_position, split_by_sections
 from keyboard import KeyMap, build_key_map, find_black_key_centres, find_keyboard_top
 from midi_writer import write_midi
 from notes import Note, estimate_fall_speed, roll_to_notes
@@ -155,6 +156,27 @@ def parse_pitch(text: str) -> int:
     return NOTE_NAMES.index(name) + (int(octave) + 1) * 12
 
 
+def read_hand_map(path: Path) -> list[HandSection]:
+    """Reads a hand map file. Each entry starts at "from" seconds in the MIDI file.
+
+    An entry has either "split_at" (this note and above is right hand), or "right_from" and
+    "left_up_to" when the hands overlap. "left_also" lists notes the left hand reaches over for.
+    """
+    sections = []
+    for entry in json.loads(path.read_text()):
+        if "split_at" in entry:
+            right_from = parse_pitch(entry["split_at"])
+            left_up_to = right_from - 1
+        else:
+            right_from = parse_pitch(entry["right_from"])
+            left_up_to = parse_pitch(entry["left_up_to"])
+        left_also = {parse_pitch(name) for name in entry.get("left_also", [])}
+        sections.append(HandSection(float(entry["from"]), right_from, left_up_to, left_also))
+    if not sections:
+        sys.exit(f"The hand map has no sections: {path}")
+    return sections
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", type=Path, help="the video file")
@@ -164,6 +186,7 @@ def main() -> None:
     parser.add_argument("--reference-row", type=int, default=None, help="pixel row where bars are read")
     parser.add_argument("--keyboard-row", type=int, default=None, help="pixel row used to find the black keys")
     parser.add_argument("--split-at", type=parse_pitch, default=None, help="for one-colour videos: this note and above is the right hand, such as E4")
+    parser.add_argument("--hand-map", type=Path, default=None, help="a JSON file that sets the hands section by section (see README)")
     parser.add_argument("--min-note-ms", type=float, default=15, help="shorter bars are dropped as specks; very short staccato bars are about 20 ms")
     parser.add_argument("--min-gap-px", type=int, default=2, help="gaps in a bar shorter than this are closed")
     arguments = parser.parse_args()
@@ -201,7 +224,9 @@ def main() -> None:
     if not notes:
         sys.exit("No notes were found. Look at the keys preview image and check --start and --end.")
 
-    if arguments.split_at is not None:
+    if arguments.hand_map is not None:
+        split_method = f"from the hand map {arguments.hand_map.name}"
+    elif arguments.split_at is not None:
         split_at_pitch(notes, arguments.split_at)
         split_method = f"fixed, {pitch_name(arguments.split_at)} and above is the right hand"
     elif split_by_colour(notes):
@@ -216,6 +241,8 @@ def main() -> None:
     shift = LEAD_IN_SECONDS - min(note.start for note in notes)
     for note in notes:
         note.start += shift
+    if arguments.hand_map is not None:
+        split_by_sections(notes, read_hand_map(arguments.hand_map))  # map times are MIDI file times
 
     write_midi(notes, out_path)
     save_roll_preview(notes, out_path.with_name(f"{out_path.stem}_roll.png"))

@@ -17,6 +17,7 @@ uv run python video_to_midi.py input/song.mp4 --start 0:05 --end 4:30
 |---|---|
 | `--start`, `--end` | The part of the video with one clean play-through. Leaves out talking and repeats. |
 | `--split-at E4` | For one-colour videos. This note and everything above it is the right hand. |
+| `--hand-map hand-maps/song.json` | Sets the hands section by section. Best result when you have the sheet music. |
 | `--out` | Where to write the MIDI file. Default is `output/<video name>.mid`. |
 | `--reference-row` | The pixel row where bars are read, if the default picks a bad spot. |
 | `--keyboard-row` | The pixel row used to find the black keys, if hands cover the default. |
@@ -39,10 +40,31 @@ It writes three files to `output/`.
 | Video | Method |
 |---|---|
 | Two bar colours | By colour. The colour with the higher notes is the right hand. |
+| `--hand-map` given | Section by section, from the file. This wins over everything else. |
 | One colour, `--split-at` given | Fixed split at that note. |
 | One colour, no option | A guess that follows where each hand has been playing. |
 
 Fix any wrong notes in the app with **Edit hands**.
+
+### Hand map file
+
+A list of sections. Each one applies from its `from` time (seconds in the MIDI file) until the next.
+
+```json
+[
+  {"from": 0, "split_at": "E4"},
+  {"from": 143.72, "right_from": "A4", "left_up_to": "C5"},
+  {"from": 172.5, "right_from": "B2", "left_up_to": "A2", "left_also": ["E4"]}
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `split_at` | This note and above is the right hand. |
+| `right_from`, `left_up_to` | Use these when the hands share some keys. In the shared keys, a note is right hand if a lower note starts with it. Otherwise it is left hand. |
+| `left_also` | Notes the left hand crosses over to play. |
+
+`hand-maps/interstellar.json` is a worked example.
 
 ## Limits
 

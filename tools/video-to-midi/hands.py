@@ -1,5 +1,6 @@
 """Decides which hand plays each note."""
 
+from dataclasses import dataclass, field
 import numpy as np
 
 from notes import Note
@@ -92,3 +93,46 @@ def split_at_pitch(notes: list[Note], split_pitch: int) -> None:
     """Notes at or above the split pitch go to the right hand. For songs where the hands stay put."""
     for note in notes:
         note.hand = "right" if note.pitch >= split_pitch else "left"
+
+
+CHORD_WINDOW_SECONDS = 0.05
+
+
+@dataclass
+class HandSection:
+    """How the hands share the keyboard from one point in the song onwards.
+
+    Notes below right_from are left hand. Notes above left_up_to are right hand.
+    When the two overlap, a note in the shared zone is right hand if a lower note starts
+    with it, and left hand otherwise. Pitches in left_also are always left hand (crossed hands).
+    """
+
+    start: float
+    right_from: int
+    left_up_to: int
+    left_also: set[int] = field(default_factory=set)
+
+
+def split_by_sections(notes: list[Note], sections: list[HandSection]) -> None:
+    """Sets each note's hand from the section its chord starts in."""
+    sections = sorted(sections, key=lambda section: section.start)
+    ordered = sorted(notes, key=lambda note: note.start)
+    chords: list[list[Note]] = []
+    for note in ordered:
+        if chords and note.start - chords[-1][0].start <= CHORD_WINDOW_SECONDS:
+            chords[-1].append(note)
+        else:
+            chords.append([note])
+    for chord in chords:
+        section = sections[0]
+        for candidate in sections:
+            if candidate.start <= chord[0].start:
+                section = candidate
+        lowest = min(note.pitch for note in chord)
+        for note in chord:
+            if note.pitch in section.left_also or note.pitch < section.right_from:
+                note.hand = "left"
+            elif note.pitch > section.left_up_to:
+                note.hand = "right"
+            else:
+                note.hand = "right" if note.pitch > lowest else "left"

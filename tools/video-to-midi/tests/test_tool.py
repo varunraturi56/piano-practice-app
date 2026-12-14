@@ -8,11 +8,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bars import bar_mask, keys_on_row, patch_bounds  # noqa: E402
-from hands import split_at_pitch, split_by_colour, split_by_position  # noqa: E402
+from hands import HandSection, split_at_pitch, split_by_colour, split_by_position, split_by_sections  # noqa: E402
 from keyboard import build_key_map, find_black_key_centres, find_keyboard_top, find_runs, is_black_pitch  # noqa: E402
 from midi_writer import write_midi  # noqa: E402
 from notes import Note, estimate_fall_speed, roll_to_notes  # noqa: E402
-from video_to_midi import build_roll, parse_pitch, parse_time, STRIP_ROWS  # noqa: E402
+from video_to_midi import build_roll, parse_pitch, parse_time, read_hand_map, STRIP_ROWS  # noqa: E402
 
 WHITE_WIDTH = 24.0
 WIDTH = int(52 * WHITE_WIDTH)
@@ -224,3 +224,45 @@ def test_parse_pitch():
     assert parse_pitch("C4") == 60
     assert parse_pitch("e4") == 64
     assert parse_pitch("F#3") == 54
+
+
+def hands_of(notes):
+    return [note.hand for note in notes]
+
+
+def test_sections_change_the_split_over_time():
+    notes = [Note(62, 0.0, 0.2), Note(66, 0.0, 0.2), Note(62, 5.0, 0.2), Note(66, 5.0, 0.2)]
+    split_by_sections(notes, [HandSection(0, 64, 63), HandSection(4, 72, 71)])
+    assert hands_of(notes) == ["left", "right", "left", "left"]
+
+
+def test_shared_zone_note_follows_the_notes_around_it():
+    # Right hand plays octaves from A4, left hand arpeggio reaches up to A4.
+    section = HandSection(0, right_from=69, left_up_to=72)
+    octave = [Note(53, 0.0, 0.1), Note(69, 0.0, 0.5), Note(81, 0.01, 0.5)]
+    alone = [Note(69, 0.45, 0.1)]
+    split_by_sections(octave + alone, [section])
+    assert hands_of(octave) == ["left", "right", "right"]
+    assert hands_of(alone) == ["left"]
+
+
+def test_two_voices_that_overlap_split_low_and_high():
+    section = HandSection(0, right_from=59, left_up_to=60)
+    pairs = [Note(50, 0.0, 0.1), Note(59, 0.0, 0.1), Note(59, 0.15, 0.1), Note(64, 0.15, 0.1)]
+    split_by_sections(pairs, [section])
+    assert hands_of(pairs) == ["left", "right", "left", "right"]
+
+
+def test_crossed_left_hand_note():
+    section = HandSection(0, right_from=47, left_up_to=45, left_also={64})
+    notes = [Note(29, 0.0, 1), Note(41, 0.0, 1), Note(57, 0.0, 0.1), Note(64, 0.6, 0.5), Note(48, 0.75, 0.1)]
+    split_by_sections(notes, [section])
+    assert hands_of(notes) == ["left", "left", "right", "left", "right"]
+
+
+def test_read_hand_map(tmp_path):
+    path = tmp_path / "map.json"
+    path.write_text('[{"from": 0, "split_at": "E4"}, {"from": 10.5, "right_from": "A4", "left_up_to": "C5", "left_also": ["E5"]}]')
+    sections = read_hand_map(path)
+    assert (sections[0].start, sections[0].right_from, sections[0].left_up_to) == (0.0, 64, 63)
+    assert (sections[1].start, sections[1].right_from, sections[1].left_up_to, sections[1].left_also) == (10.5, 69, 72, {76})

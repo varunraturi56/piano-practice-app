@@ -1,0 +1,13 @@
+[
+  {"from": 0, "split_at": "E4", "note": "bars 1 to 70"},
+  {"from": 134.65, "split_at": "G5", "note": "bars 71 to 75"},
+  {"from": 143.72, "right_from": "A4", "left_up_to": "C5", "note": "bars 76 to 83"},
+  {"from": 172.5, "right_from": "B2", "left_up_to": "A2", "left_also": ["E4"], "note": "bars 84 to 86, left hand crosses over to E4"},
+  {"from": 183.3, "right_from": "B2", "left_up_to": "A2", "left_also": ["E5"], "note": "bars 87 to 90, left hand crosses over to E5"},
+  {"from": 197.7, "split_at": "G4", "note": "bars 91 to 94"},
+  {"from": 212.1, "split_at": "A5", "note": "bars 95 to 99"},
+  {"from": 230.1, "right_from": "B3", "left_up_to": "C4", "note": "bars 100 to 103"},
+  {"from": 244.5, "right_from": "B4", "left_up_to": "C5", "note": "bars 104 to 107"},
+  {"from": 258.9, "right_from": "B5", "left_up_to": "C6", "note": "bars 108 to 111"},
+  {"from": 273.3, "split_at": "A5", "note": "bars 112 to 113"}
+]
