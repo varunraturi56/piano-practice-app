@@ -9,3 +9,11 @@ dist/
 *.musicxml
 *.mxl
 !tests/fixtures/**
+
+# Video to MIDI tool: never commit videos or generated files
+tools/video-to-midi/input/
+tools/video-to-midi/output/
+tools/video-to-midi/.venv/
+*.mp4
+*.mov
+__pycache__/
