@@ -1,26 +1,25 @@
-import type { SongNote } from '../song/song_model';
-import { keyboardRange } from './keyboard_layout';
+import { theme } from './theme';
 
-/** Notes this far behind the play line still count, so the keyboard does not jump the moment they pass. */
-export const ZOOM_BEHIND_MS = 1500;
-/** Notes this far ahead count, so the keyboard has already moved before they arrive. */
-export const ZOOM_AHEAD_MS = 6000;
-/** Time shown on screen when zoomed in. Less time means taller bars. */
-export const ZOOM_VISIBLE_MS = 2000;
+export interface ZoomLevel {
+  id: string;
+  label: string;
+  /** How many times taller the note bars are than normal. */
+  factor: number;
+}
 
-/**
- * The keyboard range to show when zoomed in: only the octaves in use around the current position.
- * Returns null when no notes are near, so the caller keeps the range it has.
- */
-export function zoomRange(notes: readonly SongNote[], positionMs: number): { low: number; high: number } | null {
-  let lowest = Infinity;
-  let highest = -Infinity;
-  for (const note of notes) {
-    if (note.startMs > positionMs + ZOOM_AHEAD_MS) break;
-    if (note.startMs + note.durationMs < positionMs - ZOOM_BEHIND_MS) continue;
-    lowest = Math.min(lowest, note.pitch);
-    highest = Math.max(highest, note.pitch);
-  }
-  if (lowest === Infinity) return null;
-  return keyboardRange(lowest, highest);
+/** Zoom stretches the notes in height only. The keyboard always shows every key the song uses. */
+export const ZOOM_LEVELS: readonly ZoomLevel[] = [
+  { id: '1', label: 'Normal', factor: 1 },
+  { id: '1.5', label: '1.5x taller', factor: 1.5 },
+  { id: '2', label: '2x taller', factor: 2 },
+  { id: '3', label: '3x taller', factor: 3 },
+];
+
+export function zoomLevelById(id: string | null): ZoomLevel {
+  return ZOOM_LEVELS.find((level) => level.id === id) ?? ZOOM_LEVELS[0];
+}
+
+/** Song time shown between the top of the screen and the play line. Less time means taller bars. */
+export function visibleMsFor(level: ZoomLevel): number {
+  return theme.visibleMs / level.factor;
 }

@@ -9,7 +9,7 @@ import { Transport } from '../practice/transport';
 import { keyboardRange } from '../render/keyboard_layout';
 import { PracticeCanvas } from '../render/practice_canvas';
 import { theme } from '../render/theme';
-import { ZOOM_VISIBLE_MS, zoomRange } from '../render/zoom';
+import { visibleMsFor, ZOOM_LEVELS, zoomLevelById } from '../render/zoom';
 import { moveNote, swapHands } from '../song/hand_split';
 import type { Hand, PracticeHands, Song, SongNote } from '../song/song_model';
 import type { SongStore } from '../storage/song_store';
@@ -62,7 +62,9 @@ const TEMPLATE = `
       <label class="menu-select">Sound
         <select data-role="sound" aria-label="Sound"></select>
       </label>
-      <button data-role="zoom" aria-pressed="false">Zoom in <span>Off</span></button>
+      <label class="menu-select">Zoom
+        <select data-role="zoom" aria-label="Zoom"></select>
+      </label>
       <button data-role="edit" aria-pressed="false">Edit hands <span>Off</span></button>
       <button data-role="swap">Swap hands <span>&#8644;</span></button>
     </div>
@@ -137,12 +139,15 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   const autoLit = new Map<number, Hand>();
   const litTimers = new Map<number, number>();
   let ringEnabled = true;
-  let zoomEnabled = false;
+  let zoomLevel = ZOOM_LEVELS[0];
   try {
-    zoomEnabled = window.localStorage.getItem(ZOOM_SETTING_KEY) === 'on';
+    zoomLevel = zoomLevelById(window.localStorage.getItem(ZOOM_SETTING_KEY));
   } catch {
-    // Private mode. Zoom starts off.
+    // Private mode. Zoom starts at normal.
   }
+  const zoomSelect = find<HTMLSelectElement>('zoom');
+  for (const level of ZOOM_LEVELS) zoomSelect.add(new Option(level.label, level.id));
+  zoomSelect.value = zoomLevel.id;
   /** Song times where the pedal would change, and the song time each ringing key is let go. */
   let pedalChanges: number[] = [];
   const ringEnds = new Map<number, number>();
@@ -177,14 +182,9 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     if (save) void store.save(song).catch(() => showHint('Could not save the change'));
   }
 
-  /** Zoom off shows every key the song uses. Zoom on shows only the octaves in use right now, with taller bars. */
+  /** The keyboard always shows every key the song uses. Zoom only makes the bars taller. */
   function setRange(): void {
-    canvas.setVisibleMs(zoomEnabled ? ZOOM_VISIBLE_MS : theme.visibleMs);
-    if (zoomEnabled) {
-      const near = zoomRange(song.notes, transport.positionMs);
-      if (near) canvas.setRange(near.low, near.high);
-      return;
-    }
+    canvas.setVisibleMs(visibleMsFor(zoomLevel));
     const pitches = song.notes.map((note) => note.pitch);
     const range = keyboardRange(Math.min(...pitches), Math.max(...pitches));
     canvas.setRange(range.low, range.high);
@@ -220,7 +220,6 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     setToggle(find<HTMLButtonElement>('wait'), transport.waitEnabled);
     setToggle(find<HTMLButtonElement>('mute'), transport.otherHandMuted);
     setToggle(find<HTMLButtonElement>('ring'), ringEnabled);
-    setToggle(find<HTMLButtonElement>('zoom'), zoomEnabled);
     setToggle(find<HTMLButtonElement>('edit'), editMode);
   }
 
@@ -407,16 +406,14 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
       // Private mode. The choice lasts until the page closes.
     }
   });
-  find('zoom').addEventListener('click', () => {
-    zoomEnabled = !zoomEnabled;
+  zoomSelect.addEventListener('change', () => {
+    zoomLevel = zoomLevelById(zoomSelect.value);
     try {
-      window.localStorage.setItem(ZOOM_SETTING_KEY, zoomEnabled ? 'on' : 'off');
+      window.localStorage.setItem(ZOOM_SETTING_KEY, zoomLevel.id);
     } catch {
       // Private mode. The choice lasts until the page closes.
     }
     setRange();
-    refreshControls();
-    closeMenu();
   });
   find('ring').addEventListener('click', () => {
     ringEnabled = !ringEnabled;
@@ -498,7 +495,6 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     transport.tick(elapsed);
     if (wasPlaying !== transport.playing) refreshControls();
     releaseRungNotes();
-    if (zoomEnabled) setRange();
 
     const due = new Map<number, Hand>();
     const dueNoteIds = new Set<number>();
