@@ -4,6 +4,7 @@ import { MidiInput, type MidiStatus } from '../input/midi_input';
 import { MidiOutput } from '../output/midi_output';
 import type { NoteOutput } from '../output/note_output';
 import { SampledOutput, SOUNDS } from '../output/sampled_output';
+import { pedalChangeTimes, ringEndMs } from '../practice/pedal';
 import { Transport } from '../practice/transport';
 import { keyboardRange } from '../render/keyboard_layout';
 import { PracticeCanvas } from '../render/practice_canvas';
@@ -15,8 +16,8 @@ import type { SongStore } from '../storage/song_store';
 const MAX_FRAME_MS = 100;
 const TEMPO_STEP = 5;
 const PRESSED_VELOCITY = 90;
-/** With ring on, a note the app plays sounds for at least this long, like a held sustain pedal. */
-const RING_MS = 1600;
+/** With ring on, a note still sounding this long after it began is let go, in case the song is paused or waiting. */
+const RING_SAFETY_MS = 6000;
 /** A key the app plays stays lit for at least this long, so very short notes can be seen. */
 const MIN_LIT_MS = 140;
 const SOUND_SETTING_KEY = 'piano-practice-sound';
@@ -133,6 +134,9 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   const autoLit = new Map<number, Hand>();
   const litTimers = new Map<number, number>();
   let ringEnabled = true;
+  /** Song times where the pedal would change, and the song time each ringing key is let go. */
+  let pedalChanges: number[] = [];
+  const ringEnds = new Map<number, number>();
   let noteHands = new Map<number, Hand>();
   let tempoPercent = 100;
   let editMode = false;
@@ -148,6 +152,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   function silence(): void {
     for (const timer of autoTimers.values()) window.clearTimeout(timer);
     autoTimers.clear();
+    ringEnds.clear();
     for (const timer of litTimers.values()) window.clearTimeout(timer);
     litTimers.clear();
     autoLit.clear();
@@ -159,6 +164,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     song = next;
     noteHands = new Map(song.notes.map((note) => [note.id, note.hand]));
     transport.setSong(song);
+    pedalChanges = pedalChangeTimes(song.notes);
     if (save) void store.save(song).catch(() => showHint('Could not save the change'));
   }
 
@@ -258,12 +264,17 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
       output.noteOff(note.pitch);
     }
     output.noteOn(note.pitch, note.velocity);
+    // With ring on, the key is let go when the song reaches the next pedal change (see releaseRungNotes).
+    // The timer is then only a safety net.
+    if (ringEnabled) ringEnds.set(note.pitch, ringEndMs(note, pedalChanges));
+    else ringEnds.delete(note.pitch);
     autoTimers.set(
       note.pitch,
       window.setTimeout(() => {
         autoTimers.delete(note.pitch);
+        ringEnds.delete(note.pitch);
         output.noteOff(note.pitch);
-      }, ringEnabled ? Math.max(writtenMs, RING_MS) : writtenMs),
+      }, ringEnabled ? Math.max(writtenMs, RING_SAFETY_MS) : writtenMs),
     );
     window.clearTimeout(litTimers.get(note.pitch));
     autoLit.set(note.pitch, note.hand);
@@ -275,6 +286,18 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
       }, Math.max(writtenMs, MIN_LIT_MS)),
     );
   };
+  /** Lets go of ringing keys whose pedal change the song has now reached. */
+  function releaseRungNotes(): void {
+    if (ringEnds.size === 0) return;
+    const output = autoOutput();
+    for (const [pitch, endMs] of ringEnds) {
+      if (transport.positionMs < endMs) continue;
+      ringEnds.delete(pitch);
+      window.clearTimeout(autoTimers.get(pitch));
+      autoTimers.delete(pitch);
+      output.noteOff(pitch);
+    }
+  }
   transport.onEnd = () => refreshControls();
   transport.onJump = () => silence();
 
@@ -446,6 +469,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     const wasPlaying = transport.playing;
     transport.tick(elapsed);
     if (wasPlaying !== transport.playing) refreshControls();
+    releaseRungNotes();
 
     const due = new Map<number, Hand>();
     const dueNoteIds = new Set<number>();
