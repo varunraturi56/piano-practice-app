@@ -15,6 +15,10 @@ import type { SongStore } from '../storage/song_store';
 const MAX_FRAME_MS = 100;
 const TEMPO_STEP = 5;
 const PRESSED_VELOCITY = 90;
+/** With ring on, a note the app plays sounds for at least this long, like a held sustain pedal. */
+const RING_MS = 1600;
+/** A key the app plays stays lit for at least this long, so very short notes can be seen. */
+const MIN_LIT_MS = 140;
 
 const TEMPLATE = `
   <header class="top-bar">
@@ -50,6 +54,7 @@ const TEMPLATE = `
     <div class="menu" data-role="menu" hidden>
       <button data-role="wait" aria-pressed="true">Wait for me <span>On</span></button>
       <button data-role="mute" aria-pressed="false">Mute the other hand <span>Off</span></button>
+      <button data-role="ring" aria-pressed="true">Let notes ring <span>On</span></button>
       <button data-role="edit" aria-pressed="false">Edit hands <span>Off</span></button>
       <button data-role="swap">Swap hands <span>&#8644;</span></button>
     </div>
@@ -101,6 +106,10 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   const held = new Set<number>();
   const wrong = new Map<number, number>();
   const autoTimers = new Map<number, number>();
+  /** Keys the app is playing right now, with the hand, so they can be lit. */
+  const autoLit = new Map<number, Hand>();
+  const litTimers = new Map<number, number>();
+  let ringEnabled = true;
   let noteHands = new Map<number, Hand>();
   let tempoPercent = 100;
   let editMode = false;
@@ -116,6 +125,9 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   function silence(): void {
     for (const timer of autoTimers.values()) window.clearTimeout(timer);
     autoTimers.clear();
+    for (const timer of litTimers.values()) window.clearTimeout(timer);
+    litTimers.clear();
+    autoLit.clear();
     synth.allOff();
     midiOutput?.allOff();
   }
@@ -162,6 +174,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     loopButton.textContent = pendingLoopStartMs !== null ? 'Set end' : transport.loop ? 'Loop on' : 'Loop';
     setToggle(find<HTMLButtonElement>('wait'), transport.waitEnabled);
     setToggle(find<HTMLButtonElement>('mute'), transport.otherHandMuted);
+    setToggle(find<HTMLButtonElement>('ring'), ringEnabled);
     setToggle(find<HTMLButtonElement>('edit'), editMode);
   }
 
@@ -215,14 +228,28 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
 
   transport.onAutoNote = (note: SongNote): void => {
     const output = autoOutput();
-    window.clearTimeout(autoTimers.get(note.pitch));
+    const writtenMs = note.durationMs / transport.tempo;
+    if (autoTimers.has(note.pitch)) {
+      // The same key again while it still rings: release it first, as a real key would.
+      window.clearTimeout(autoTimers.get(note.pitch));
+      output.noteOff(note.pitch);
+    }
     output.noteOn(note.pitch, note.velocity);
     autoTimers.set(
       note.pitch,
       window.setTimeout(() => {
         autoTimers.delete(note.pitch);
         output.noteOff(note.pitch);
-      }, note.durationMs / transport.tempo),
+      }, ringEnabled ? Math.max(writtenMs, RING_MS) : writtenMs),
+    );
+    window.clearTimeout(litTimers.get(note.pitch));
+    autoLit.set(note.pitch, note.hand);
+    litTimers.set(
+      note.pitch,
+      window.setTimeout(() => {
+        litTimers.delete(note.pitch);
+        autoLit.delete(note.pitch);
+      }, Math.max(writtenMs, MIN_LIT_MS)),
     );
   };
   transport.onEnd = () => refreshControls();
@@ -288,15 +315,30 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     menu.hidden = !menu.hidden;
     moreButton.setAttribute('aria-expanded', String(!menu.hidden));
   });
+  // A tap anywhere outside the menu closes it.
+  const handleOutsideTap = (event: PointerEvent): void => {
+    if (menu.hidden) return;
+    const target = event.target as Node;
+    if (!menu.contains(target) && !moreButton.contains(target)) closeMenu();
+  };
+  document.addEventListener('pointerdown', handleOutsideTap, true);
   find('wait').addEventListener('click', () => {
     transport.setWaitEnabled(!transport.waitEnabled);
     silence();
     refreshControls();
+    closeMenu();
   });
   find('mute').addEventListener('click', () => {
     transport.otherHandMuted = !transport.otherHandMuted;
     silence();
     refreshControls();
+    closeMenu();
+  });
+  find('ring').addEventListener('click', () => {
+    ringEnabled = !ringEnabled;
+    silence();
+    refreshControls();
+    closeMenu();
   });
   find('edit').addEventListener('click', () => {
     setEditMode(!editMode);
@@ -388,6 +430,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
       song,
       positionMs: transport.positionMs,
       held,
+      playing: autoLit,
       due,
       dueNoteIds,
       wrong: new Set(wrong.keys()),
@@ -424,6 +467,7 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     hub.stop();
     silence();
     window.removeEventListener('keydown', handleKey);
+    document.removeEventListener('pointerdown', handleOutsideTap, true);
     window.removeEventListener('resize', handleResize);
     document.removeEventListener('visibilitychange', handleVisibility);
     void wakeLock?.release().catch(() => {});

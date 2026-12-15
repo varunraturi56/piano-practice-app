@@ -8,6 +8,8 @@ export interface RenderState {
   positionMs: number;
   /** Keys that are down right now. */
   held: Set<number>;
+  /** Keys the app itself is playing right now, with the hand that plays each. */
+  playing: Map<number, Hand>;
   /** Keys the song is waiting for, with the hand that plays each. */
   due: Map<number, Hand>;
   /** Notes of the step the song is waiting for. */
@@ -207,6 +209,8 @@ export class PracticeCanvas implements NoteInput {
       const dueHand = state.due.get(pitch);
       if (dueHand) return handColour(dueHand);
       if (state.held.has(pitch)) return theme.held;
+      const playingHand = state.playing.get(pitch);
+      if (playingHand) return handColour(playingHand);
       return base;
     };
 
