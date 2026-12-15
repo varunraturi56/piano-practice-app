@@ -5,11 +5,11 @@
 - Video to MIDI tool in `tools/video-to-midi/` (run with `uv run python video_to_midi.py input/<file>.mp4`).
 - Hand maps set hands section by section (`hand-maps/interstellar.json` is the worked example).
 - App lights the keys it plays. Played notes ring until the next pedal change, guessed from the bass line (`src/practice/pedal.ts`).
-- More menu fits the phone (two columns, scrolls) and Sound is a drop-down.
+- More menu fits the phone (two columns, scrolls), Sound is a drop-down, and Zoom in shows only the octaves in use (`src/render/zoom.ts`).
 - Six recorded instruments plus the plain tone, chosen with Sound in the more menu (FluidR3 GM, CC BY 3.0, credited).
 
 ## What is verified
-- 108 app tests and 27 tool tests pass. Type check, build and deploy pass.
+- 113 app tests and 27 tool tests pass. Type check, build and deploy pass.
 - Interstellar MIDI (2,051 notes) matches the sheet in about 45 of 114 bars checked, and hands match in one bar per section.
 - In the browser on the Mac: wait mode, loop, menu, lit keys, all 180 sound files load.
 - Varun confirmed on the Samsung phone: the MIDI file loads and the song plays.

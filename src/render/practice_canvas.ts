@@ -41,6 +41,8 @@ export class PracticeCanvas implements NoteInput {
   private context: CanvasRenderingContext2D;
   private keys: KeyRect[] = [];
   private keyByPitch = new Map<number, KeyRect>();
+  /** How much song time fits between the top of the screen and the play line. */
+  private visibleMs: number = theme.visibleMs;
   private low = 48;
   private high = 84;
   private width = 0;
@@ -67,7 +69,12 @@ export class PracticeCanvas implements NoteInput {
     this.listener = null;
   }
 
+  setVisibleMs(visibleMs: number): void {
+    this.visibleMs = visibleMs;
+  }
+
   setRange(low: number, high: number): void {
+    if (low === this.low && high === this.high) return;
     this.low = low;
     this.high = high;
     this.relayout();
@@ -140,10 +147,10 @@ export class PracticeCanvas implements NoteInput {
 
   private visibleBars(state: RenderState): BarRect[] {
     const playLineY = this.playLineY;
-    const pixelsPerMs = playLineY / theme.visibleMs;
+    const pixelsPerMs = playLineY / this.visibleMs;
     const bars: BarRect[] = [];
     for (const note of state.song.notes) {
-      if (note.startMs > state.positionMs + theme.visibleMs) break;
+      if (note.startMs > state.positionMs + this.visibleMs) break;
       const key = this.keyByPitch.get(note.pitch);
       if (!key) continue;
       const bottom = playLineY - (note.startMs - state.positionMs) * pixelsPerMs;
