@@ -3,7 +3,7 @@ import { KeyInput } from '../input/key_input';
 import { MidiInput, type MidiStatus } from '../input/midi_input';
 import { MidiOutput } from '../output/midi_output';
 import type { NoteOutput } from '../output/note_output';
-import { SynthOutput } from '../output/synth_output';
+import { SampledOutput, SOUNDS } from '../output/sampled_output';
 import { Transport } from '../practice/transport';
 import { keyboardRange } from '../render/keyboard_layout';
 import { PracticeCanvas } from '../render/practice_canvas';
@@ -19,6 +19,7 @@ const PRESSED_VELOCITY = 90;
 const RING_MS = 1600;
 /** A key the app plays stays lit for at least this long, so very short notes can be seen. */
 const MIN_LIT_MS = 140;
+const SOUND_SETTING_KEY = 'piano-practice-sound';
 
 const TEMPLATE = `
   <header class="top-bar">
@@ -55,6 +56,7 @@ const TEMPLATE = `
       <button data-role="wait" aria-pressed="true">Wait for me <span>On</span></button>
       <button data-role="mute" aria-pressed="false">Mute the other hand <span>Off</span></button>
       <button data-role="ring" aria-pressed="true">Let notes ring <span>On</span></button>
+      <button data-role="sound">Sound <span data-role="sound-name"></span></button>
       <button data-role="edit" aria-pressed="false">Edit hands <span>Off</span></button>
       <button data-role="swap">Swap hands <span>&#8644;</span></button>
     </div>
@@ -97,7 +99,21 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
 
   const transport = new Transport(song);
   const canvas = new PracticeCanvas(screen.querySelector('canvas')!);
-  const synth = new SynthOutput();
+  const synth = new SampledOutput(import.meta.env.BASE_URL);
+  const soundName = find('sound-name');
+  const readSavedSound = (): string | null => {
+    try {
+      return window.localStorage.getItem(SOUND_SETTING_KEY);
+    } catch {
+      return null;
+    }
+  };
+  const showSoundName = (): void => {
+    soundName.textContent = synth.isLoading ? `${synth.current.label} (loading)` : synth.current.label;
+  };
+  synth.onLoadChange = showSoundName;
+  synth.setSound(readSavedSound() ?? SOUNDS[0].id);
+  showSoundName();
   const midiInput = new MidiInput();
   const hub = new InputHub();
   let midiOutput: MidiOutput | null = null;
@@ -333,6 +349,19 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     silence();
     refreshControls();
     closeMenu();
+  });
+  // Each tap moves to the next sound. The menu stays open so the choice can be changed again.
+  find('sound').addEventListener('click', () => {
+    const index = SOUNDS.findIndex((sound) => sound.id === synth.current.id);
+    const next = SOUNDS[(index + 1) % SOUNDS.length];
+    silence();
+    synth.setSound(next.id);
+    showSoundName();
+    try {
+      window.localStorage.setItem(SOUND_SETTING_KEY, next.id);
+    } catch {
+      // Private mode. The choice lasts until the page closes.
+    }
   });
   find('ring').addEventListener('click', () => {
     ringEnabled = !ringEnabled;
