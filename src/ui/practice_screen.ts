@@ -56,7 +56,9 @@ const TEMPLATE = `
       <button data-role="wait" aria-pressed="true">Wait for me <span>On</span></button>
       <button data-role="mute" aria-pressed="false">Mute the other hand <span>Off</span></button>
       <button data-role="ring" aria-pressed="true">Let notes ring <span>On</span></button>
-      <button data-role="sound">Sound <span data-role="sound-name"></span></button>
+      <label class="menu-select">Sound
+        <select data-role="sound" aria-label="Sound"></select>
+      </label>
       <button data-role="edit" aria-pressed="false">Edit hands <span>Off</span></button>
       <button data-role="swap">Swap hands <span>&#8644;</span></button>
     </div>
@@ -100,7 +102,8 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   const transport = new Transport(song);
   const canvas = new PracticeCanvas(screen.querySelector('canvas')!);
   const synth = new SampledOutput(import.meta.env.BASE_URL);
-  const soundName = find('sound-name');
+  const soundSelect = find<HTMLSelectElement>('sound');
+  for (const sound of SOUNDS) soundSelect.add(new Option(sound.label, sound.id));
   const readSavedSound = (): string | null => {
     try {
       return window.localStorage.getItem(SOUND_SETTING_KEY);
@@ -109,7 +112,11 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     }
   };
   const showSoundName = (): void => {
-    soundName.textContent = synth.isLoading ? `${synth.current.label} (loading)` : synth.current.label;
+    soundSelect.value = synth.current.id;
+    for (const option of Array.from(soundSelect.options)) {
+      const sound = SOUNDS.find((candidate) => candidate.id === option.value)!;
+      option.textContent = synth.isLoading && sound.id === synth.current.id ? `${sound.label} (loading)` : sound.label;
+    }
   };
   synth.onLoadChange = showSoundName;
   synth.setSound(readSavedSound() ?? SOUNDS[0].id);
@@ -350,15 +357,12 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
     refreshControls();
     closeMenu();
   });
-  // Each tap moves to the next sound. The menu stays open so the choice can be changed again.
-  find('sound').addEventListener('click', () => {
-    const index = SOUNDS.findIndex((sound) => sound.id === synth.current.id);
-    const next = SOUNDS[(index + 1) % SOUNDS.length];
+  soundSelect.addEventListener('change', () => {
     silence();
-    synth.setSound(next.id);
+    synth.setSound(soundSelect.value);
     showSoundName();
     try {
-      window.localStorage.setItem(SOUND_SETTING_KEY, next.id);
+      window.localStorage.setItem(SOUND_SETTING_KEY, soundSelect.value);
     } catch {
       // Private mode. The choice lasts until the page closes.
     }
