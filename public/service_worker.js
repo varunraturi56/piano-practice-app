@@ -29,7 +29,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(
-    fetch(request)
+    // The page itself always comes fresh from the server, so a new version is never missed.
+    (request.mode === 'navigate' ? fetch(request.url, { cache: 'no-store' }) : fetch(request))
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();

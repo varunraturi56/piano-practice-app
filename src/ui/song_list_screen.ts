@@ -18,6 +18,7 @@ const TEMPLATE = `
   <ul class="song-list" data-role="list"></ul>
   <p class="empty" data-role="empty" hidden>No songs yet. Add a MIDI or MusicXML file, or try the demo.</p>
   <p class="credit">Sounds: FluidR3 GM by Frank Wen, CC BY 3.0</p>
+  <p class="credit">Version ${__APP_VERSION__}</p>
 `;
 
 function formatDuration(durationMs: number): string {

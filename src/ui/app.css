@@ -30,6 +30,7 @@ body {
   font-size: var(--body-size);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  touch-action: manipulation; /* no double-tap page zoom on quick taps */
   user-select: none;
   -webkit-user-select: none;
 }
