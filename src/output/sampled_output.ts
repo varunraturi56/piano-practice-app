@@ -1,3 +1,4 @@
+import { masterInput } from './master_volume';
 import type { NoteOutput } from './note_output';
 import { SynthOutput } from './synth_output';
 
@@ -94,7 +95,7 @@ export class SampledOutput implements NoteOutput {
     source.buffer = buffer;
     source.playbackRate.value = playbackRate(pitch, samplePitch);
     gain.gain.value = PEAK_GAIN * Math.max(0.25, Math.min(1, velocity / 127));
-    source.connect(gain).connect(context.destination);
+    source.connect(gain).connect(masterInput(context));
     source.start();
     this.voices.set(pitch, { source, gain, releaseSeconds: this.sound.releaseSeconds });
   }

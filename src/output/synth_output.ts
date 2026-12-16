@@ -1,3 +1,4 @@
+import { masterInput } from './master_volume';
 import type { NoteOutput } from './note_output';
 
 const ATTACK_SECONDS = 0.008;
@@ -28,7 +29,7 @@ export class SynthOutput implements NoteOutput {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(peak, now + ATTACK_SECONDS);
     gain.gain.exponentialRampToValueAtTime(peak * 0.05, now + DECAY_SECONDS);
-    oscillator.connect(gain).connect(context.destination);
+    oscillator.connect(gain).connect(masterInput(context));
     oscillator.start(now);
     this.voices.set(pitch, { oscillator, gain });
   }

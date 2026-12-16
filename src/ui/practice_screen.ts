@@ -13,6 +13,7 @@ import { visibleMsFor, ZOOM_LEVELS, zoomLevelById } from '../render/zoom';
 import { moveNote, swapHands } from '../song/hand_split';
 import type { Hand, PracticeHands, Song, SongNote } from '../song/song_model';
 import type { SongStore } from '../storage/song_store';
+import { setMasterVolume, VOLUME_LEVELS, volumeLevelById } from '../output/master_volume';
 
 const MAX_FRAME_MS = 100;
 const TEMPO_STEP = 5;
@@ -22,6 +23,7 @@ const RING_SAFETY_MS = 6000;
 /** A key the app plays stays lit for at least this long, so very short notes can be seen. */
 const MIN_LIT_MS = 140;
 const SOUND_SETTING_KEY = 'piano-practice-sound';
+const VOLUME_SETTING_KEY = 'piano-practice-volume';
 const ZOOM_SETTING_KEY = 'piano-practice-zoom';
 
 const TEMPLATE = `
@@ -61,6 +63,9 @@ const TEMPLATE = `
       <button data-role="ring" aria-pressed="true">Let notes ring <span>On</span></button>
       <label class="menu-select">Sound
         <select data-role="sound" aria-label="Sound"></select>
+      </label>
+      <label class="menu-select">Volume
+        <select data-role="volume" aria-label="Volume"></select>
       </label>
       <label class="menu-select">Zoom
         <select data-role="zoom" aria-label="Zoom"></select>
@@ -108,6 +113,25 @@ export function openPracticeScreen(root: HTMLElement, initialSong: Song, store: 
   const transport = new Transport(song);
   const canvas = new PracticeCanvas(screen.querySelector('canvas')!);
   const synth = new SampledOutput(import.meta.env.BASE_URL);
+  const volumeSelect = find<HTMLSelectElement>('volume');
+  for (const level of VOLUME_LEVELS) volumeSelect.add(new Option(level.label, level.id));
+  let savedVolume: string | null = null;
+  try {
+    savedVolume = window.localStorage.getItem(VOLUME_SETTING_KEY);
+  } catch {
+    // Private mode. Volume starts at the default.
+  }
+  volumeSelect.value = volumeLevelById(savedVolume).id;
+  setMasterVolume(volumeLevelById(savedVolume));
+  volumeSelect.addEventListener('change', () => {
+    setMasterVolume(volumeLevelById(volumeSelect.value));
+    try {
+      window.localStorage.setItem(VOLUME_SETTING_KEY, volumeSelect.value);
+    } catch {
+      // Private mode. The choice lasts until the page closes.
+    }
+  });
+
   const soundSelect = find<HTMLSelectElement>('sound');
   for (const sound of SOUNDS) soundSelect.add(new Option(sound.label, sound.id));
   const readSavedSound = (): string | null => {

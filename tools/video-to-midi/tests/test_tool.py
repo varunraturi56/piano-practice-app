@@ -266,3 +266,19 @@ def test_read_hand_map(tmp_path):
     sections = read_hand_map(path)
     assert (sections[0].start, sections[0].right_from, sections[0].left_up_to) == (0.0, 64, 63)
     assert (sections[1].start, sections[1].right_from, sections[1].left_up_to, sections[1].left_also) == (10.5, 69, 72, {76})
+
+
+def test_colour_split_survives_a_few_stray_colours():
+    notes = [Note(pitch=72 + index % 5, start=index * 0.5, duration=0.4, hue=105.0) for index in range(160)]
+    notes += [Note(pitch=48 + index % 5, start=index * 0.5, duration=0.4, hue=148.0) for index in range(150)]
+    notes += [Note(pitch=55, start=40.0, duration=0.1, hue=24.0) for _ in range(3)]
+    assert split_by_colour(notes)
+    assert all(note.hand == "right" for note in notes[:160])
+    assert all(note.hand == "left" for note in notes[160:310])
+
+
+def test_keyboard_top_is_the_first_big_jump_not_the_biggest():
+    frame = np.full((300, 100), 40, dtype=np.uint8)
+    frame[200:260] = 140  # black and white keys together
+    frame[260:] = 245  # the all-white lower part of the keyboard
+    assert find_keyboard_top(frame) == 200

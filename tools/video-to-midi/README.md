@@ -18,6 +18,9 @@ uv run python video_to_midi.py input/song.mp4 --start 0:05 --end 4:30
 | `--start`, `--end` | The part of the video with one clean play-through. Leaves out talking and repeats. |
 | `--split-at E4` | For one-colour videos. This note and everything above it is the right hand. |
 | `--hand-map hand-maps/song.json` | Sets the hands section by section. Best result when you have the sheet music. |
+| `--min-saturation 40 --min-value 110` | For videos with pale or dull bars. The defaults (150 and 185) suit bright, strongly coloured bars. |
+| `--min-note-ms 50` | Drops specks from grid lines when the bar thresholds are lowered. |
+| `--end 3:05` | Stops before an end screen. |
 | `--out` | Where to write the MIDI file. Default is `output/<video name>.mid`. |
 | `--reference-row` | The pixel row where bars are read, if the default picks a bad spot. |
 | `--keyboard-row` | The pixel row used to find the black keys, if hands cover the default. |
@@ -34,6 +37,13 @@ It writes three files to `output/`.
 2. On every frame it checks which key columns have a bright coloured bar, on a strip of rows above the keyboard.
 3. It measures how fast the bars fall, and stitches the strips into one piano roll with a time step of a few milliseconds. This keeps the tiny gaps between repeated notes.
 4. It reads notes from the roll, splits them into hands, and writes the MIDI file.
+
+## Worked examples
+
+| Video | Command | Result |
+|---|---|---|
+| One bar colour, bright bars | `uv run python -I video_to_midi.py input/interstellar.mp4 --hand-map hand-maps/interstellar.json` | 2,051 notes, hands from the map |
+| Two colours, pale bars, end screen | `uv run python -I video_to_midi.py input/numb.mp4 --min-saturation 40 --min-value 110 --min-note-ms 50 --end 3:05` | 1,030 notes, hands from the colours |
 
 ## Hand split
 

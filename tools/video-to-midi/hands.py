@@ -21,7 +21,7 @@ def split_by_colour(notes: list[Note]) -> bool:
     if len(notes) < 4:
         return False
     hues = np.array([note.hue for note in notes])
-    low, high = hues.min(), hues.max()
+    low, high = np.percentile(hues, [2, 98])  # a few stray specks of another colour must not set the scale
     if high - low < MIN_HUE_GAP:
         return False
     threshold = (low + high) / 2

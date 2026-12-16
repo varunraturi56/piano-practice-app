@@ -35,10 +35,15 @@ def find_runs(mask: np.ndarray) -> list[tuple[int, int]]:
 
 
 def find_keyboard_top(gray_frame: np.ndarray, search_from: int = 0) -> int:
-    """The first row where the picture jumps from the dark note area to the lit keyboard."""
+    """The first row where the picture jumps from the dark note area to the lit keyboard.
+
+    The first big jump is used, not the biggest. On some videos the step from the black keys
+    down to the all-white part of the keyboard is bigger than the step at the keyboard's top.
+    """
     row_means = gray_frame.mean(axis=1)
     jumps = np.diff(row_means[search_from:])
-    return int(search_from + np.argmax(jumps) + 1)
+    first_big = int(np.argmax(jumps >= 0.5 * jumps.max()))
+    return int(search_from + first_big + 1)
 
 
 def find_black_key_centres(gray_row: np.ndarray, min_width: int = 6) -> list[float]:

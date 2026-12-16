@@ -16,6 +16,7 @@ import numpy as np
 # The tool's own folder goes on the import path, so it also runs in Python's isolated mode (-I).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bars
 from bars import bar_mask, coverage_for_rows, keys_from_coverage, loose_bar_mask, patch_bounds
 from hands import HandSection, split_at_pitch, split_by_colour, split_by_position, split_by_sections
 from keyboard import KeyMap, build_key_map, find_black_key_centres, find_keyboard_top
@@ -187,6 +188,8 @@ def main() -> None:
     parser.add_argument("--keyboard-row", type=int, default=None, help="pixel row used to find the black keys")
     parser.add_argument("--split-at", type=parse_pitch, default=None, help="for one-colour videos: this note and above is the right hand, such as E4")
     parser.add_argument("--hand-map", type=Path, default=None, help="a JSON file that sets the hands section by section (see README)")
+    parser.add_argument("--min-saturation", type=int, default=None, help="how strongly coloured a bar pixel must be, 0 to 255 (default 150); lower it for pale bars")
+    parser.add_argument("--min-value", type=int, default=None, help="how bright a bar pixel must be, 0 to 255 (default 185); lower it for dull bars")
     parser.add_argument("--min-note-ms", type=float, default=15, help="shorter bars are dropped as specks; very short staccato bars are about 20 ms")
     parser.add_argument("--min-gap-px", type=int, default=2, help="gaps in a bar shorter than this are closed")
     arguments = parser.parse_args()
@@ -194,6 +197,12 @@ def main() -> None:
     tool_folder = Path(__file__).resolve().parent
     out_path = arguments.out or tool_folder / "output" / f"{arguments.video.stem}.mid"
     out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if arguments.min_saturation is not None:
+        bars.MIN_SATURATION = arguments.min_saturation
+    if arguments.min_value is not None:
+        bars.MIN_VALUE = arguments.min_value
+        bars.LOOSE_MIN_VALUE = min(bars.LOOSE_MIN_VALUE, arguments.min_value)
 
     capture, fps, frame_count = open_video(arguments.video)
     first = int(parse_time(arguments.start) * fps)
