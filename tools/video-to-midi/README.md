@@ -45,6 +45,7 @@ It writes three files to `output/`.
 | One bar colour, bright bars | `uv run python -I video_to_midi.py input/interstellar.mp4 --hand-map hand-maps/interstellar.json` | 2,051 notes, hands from the map |
 | Two colours, pale bars, end screen | `uv run python -I video_to_midi.py input/numb.mp4 --min-saturation 40 --min-value 110 --min-note-ms 50 --end 3:05` | 1,030 notes, hands from the colours |
 | Same channel, another song | `uv run python -I video_to_midi.py input/boulevard-of-broken-dreams.mp4 --min-saturation 40 --min-value 110 --min-note-ms 50 --end 2:49` | 880 notes, hands from the colours |
+| Same channel, end screen at another time | `uv run python -I video_to_midi.py input/got.mp4 --min-saturation 40 --min-value 110 --min-note-ms 50 --end 1:42` | 548 notes (Apologize uses `--end 2:42`, 833 notes) |
 
 ## Hand split
 

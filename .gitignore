@@ -21,3 +21,10 @@ __pycache__/
 # Sheet music is never committed
 tools/music-sheets/
 *.pdf
+
+# Audio to MIDI tool: never commit recordings or generated files
+tools/audio-to-midi/output/
+tools/audio-to-midi/.venv/
+*.m4a
+*.mp3
+*.wav
