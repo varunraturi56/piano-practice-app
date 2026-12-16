@@ -26,6 +26,5 @@
 ## Next
 - Varun to test Bluetooth with the connection test page, then wait mode on Interstellar.
 - Tune the pedal guess (`BASS_WINDOW_MS`, `MAX_RING_MS`) and sound volumes after he listens.
-- Known gap: the first E of Interstellar is missing because the video fades in.
-- Open ideas: a one-tap Listen button, a visual-reviewer pass, the seven deferred minor review items.
+- Known gap: the first E of Interstellar is missing (video fades in). Open ideas: a Listen button, a visual-reviewer pass, seven deferred minor review items.
 - Later: audio to MIDI for loud and soft, PDF to MusicXML, vault project page.
