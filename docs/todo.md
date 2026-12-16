@@ -7,7 +7,7 @@
 - More menu fits the phone (two columns, scrolls), Sound is a drop-down, and Zoom makes the bars taller while the whole keyboard stays put (`src/render/zoom.ts`).
 - Volume drop-down in the more menu (Normal to Loudest, default Loud) with a limiter (`src/output/master_volume.ts`).
 - Video tool takes pale bars (`--min-saturation`, `--min-value`). Numb, Boulevard, Game of Thrones and Apologize converted with hands from the two colours.
-- Audio to MIDI tool in `tools/audio-to-midi/` (Transkun, MIT) for songs with no video. Hai Apna Dil converted, 1,022 notes, no hands.
+- Audio to MIDI tool in `tools/audio-to-midi/` (Transkun, MIT) for songs with no video. Hands are guessed with a split line that follows the music (`hands.py`). Hai Apna Dil, Your Name and No Time for Caution converted.
 - Page zoom on tablets blocked, the song list reloads itself when a new version is out (`src/update_check.ts`), and shows a version label.
 - Six recorded instruments plus the plain tone, chosen with Sound in the more menu (FluidR3 GM, CC BY 3.0, credited).
 

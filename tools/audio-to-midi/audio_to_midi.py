@@ -1,7 +1,9 @@
-"""Turns a solo piano recording into a MIDI file for the practice app.
+"""Turns a solo piano recording into a two-track MIDI file for the practice app.
 
 Steps: decode the audio to WAV with the Mac's own afconvert, transcribe it
-with Transkun, then tidy the result (no pedal messages, first note at 0.5 s).
+with Transkun, guess the hands, then write the right hand as track 1 and the
+left hand as track 2. Pedal messages are dropped and the first note is put
+at 0.5 s.
 """
 
 import argparse
@@ -12,8 +14,14 @@ from pathlib import Path
 
 import mido
 
+sys.path.insert(0, str(Path(__file__).parent))  # so `-I` runs still find hands.py
+
+from hands import MIDDLE_C, Note, assign_hands  # noqa: E402
+
 LEAD_IN_SECONDS = 0.5
-PEDAL_CONTROLS = {64, 66, 67}
+TICKS_PER_BEAT = 480
+TEMPO_MICROSECONDS = 500_000  # 120 beats a minute, so one second is 960 ticks
+TICKS_PER_SECOND = TICKS_PER_BEAT * 1_000_000 / TEMPO_MICROSECONDS
 
 
 def decode_to_wav(audio_path: Path, wav_path: Path) -> None:
@@ -29,43 +37,78 @@ def transcribe(wav_path: Path, midi_path: Path) -> None:
     subprocess.run([str(transkun), str(wav_path), str(midi_path)], check=True)
 
 
-def tidy(raw_path: Path, out_path: Path) -> int:
-    """Drops pedal messages and moves the first note to the lead-in time."""
-    midi = mido.MidiFile(raw_path)
-    lead_in_ticks = int(mido.second2tick(LEAD_IN_SECONDS, midi.ticks_per_beat, 500000))
-    note_count = 0
-    for track in midi.tracks:
-        kept, carried_ticks, seen_note = [], 0, False
-        for message in track:
-            carried_ticks += message.time
-            if message.type == "control_change" and message.control in PEDAL_CONTROLS:
+def read_notes(midi_path: Path) -> list[Note]:
+    """Reads every note with its real time in seconds. The first note lands at the lead-in time."""
+    midi = mido.MidiFile(midi_path)
+    notes: list[Note] = []
+    sounding: dict[int, tuple[float, int]] = {}
+    seconds = 0.0
+    for message in midi:  # iterating a MidiFile gives times in seconds
+        seconds += message.time
+        if message.type == "note_on" and message.velocity > 0:
+            sounding[message.note] = (seconds, message.velocity)
+        elif message.type in ("note_on", "note_off") and message.note in sounding:
+            start, velocity = sounding.pop(message.note)
+            notes.append(Note(start, message.note, seconds - start, velocity))
+    notes.sort(key=lambda note: (note.start, note.pitch))
+    if notes:
+        shift = LEAD_IN_SECONDS - notes[0].start
+        for note in notes:
+            note.start += shift
+    return notes
+
+
+def write_midi(notes: list[Note], path: Path) -> None:
+    midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
+    for hand, name in (("right", "Right hand"), ("left", "Left hand")):
+        track = mido.MidiTrack()
+        midi.tracks.append(track)
+        track.append(mido.MetaMessage("track_name", name=name, time=0))
+        if hand == "right":
+            track.append(mido.MetaMessage("set_tempo", tempo=TEMPO_MICROSECONDS, time=0))
+        events: list[tuple[int, int, mido.Message]] = []
+        for note in notes:
+            if note.hand != hand:
                 continue
-            is_note_start = message.type == "note_on" and message.velocity > 0
-            if is_note_start and not seen_note:
-                carried_ticks, seen_note = lead_in_ticks, True
-            note_count += is_note_start
-            kept.append(message.copy(time=carried_ticks))
-            carried_ticks = 0
-        track[:] = kept
-    midi.save(out_path)
-    return note_count
+            start = round(note.start * TICKS_PER_SECOND)
+            end = max(start + 1, round((note.start + note.duration) * TICKS_PER_SECOND))
+            events.append((start, 1, mido.Message("note_on", note=note.pitch, velocity=note.velocity)))
+            events.append((end, 0, mido.Message("note_off", note=note.pitch, velocity=0)))
+        events.sort(key=lambda event: (event[0], event[1]))
+        previous_tick = 0
+        for tick, _, message in events:
+            track.append(message.copy(time=tick - previous_tick))
+            previous_tick = tick
+    path.parent.mkdir(parents=True, exist_ok=True)
+    midi.save(str(path))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", type=Path, help="recording of a solo piano (m4a, mp3, wav)")
     parser.add_argument("--out", type=Path, help="MIDI file to write (default: output/<name>.mid)")
+    parser.add_argument(
+        "--fixed-split",
+        action="store_true",
+        help="split the hands at middle C instead of following the music",
+    )
     arguments = parser.parse_args()
 
     out_path = arguments.out or Path(__file__).parent / "output" / f"{arguments.audio.stem}.mid"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work_dir:
         wav_path = Path(work_dir) / "audio.wav"
         raw_path = Path(work_dir) / "raw.mid"
         decode_to_wav(arguments.audio, wav_path)
         transcribe(wav_path, raw_path)
-        note_count = tidy(raw_path, out_path)
-    print(f"Notes: {note_count}")
+        notes = read_notes(raw_path)
+    if arguments.fixed_split:
+        for note in notes:
+            note.hand = "right" if note.pitch >= MIDDLE_C else "left"
+    else:
+        assign_hands(notes)
+    write_midi(notes, out_path)
+    right_count = sum(note.hand == "right" for note in notes)
+    print(f"Notes: {len(notes)} ({right_count} right, {len(notes) - right_count} left)")
     print(f"Wrote {out_path}")
 
 

@@ -22,7 +22,7 @@ The MIDI file lands in `output/`. A three minute song takes about 25 seconds.
 |---|---|
 | Notes and timing | Heard from the sound, so expect a few wrong or missing notes |
 | Loud and soft | Kept (the video tool cannot do this) |
-| Hands | Not known. The app splits at middle C, fix it with Edit hands |
+| Hands | Guessed. The split line follows the music so chords stay in one hand. Fix the rest with Edit hands. `--fixed-split` goes back to a line at middle C |
 | Pedal | Removed, the app ignores it |
 | Singing, drums, other instruments | Not supported. Piano only |
 
